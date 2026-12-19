@@ -4,6 +4,12 @@
     name="viewport"
     content="width=device-width, initial-scale=1"
   /><title>Ритм — трекер привычек</title>
+  <script>
+    try {
+      if (localStorage.getItem("ritm.theme") === "dark")
+        document.documentElement.classList.add("dark");
+    } catch {}
+  </script>
   <style>
     @font-face {
       font-family: M;
@@ -597,6 +603,59 @@
         font-size: 12px;
       }
     }
+
+    .dark { color-scheme: dark; }
+    .dark body {
+      --line: #30423e;
+      --green: #84dab5;
+      background: #101a19;
+      color: #edf6f1;
+    }
+    .dark :is(header, nav, .card, dialog, .round) {
+      background: #192725;
+      border-color: var(--line);
+    }
+    .dark .logo { color: #bcf2d6; }
+    .dark .logo svg { fill: #62c79e; }
+    .dark :is(nav button, .date, .muted, .grow span, .note small, .more, .week button) {
+      color: #afc4bb;
+    }
+    .dark :is(.count, .bar, button:hover) { background: #30443e; color: #d7eee3; }
+    .dark .grow:hover { background: transparent; color: var(--green); }
+    .dark nav button.active { background: #26483d; color: var(--green); }
+    .dark .row { border-color: var(--line); }
+    .dark .tick:not(:hover, .done) { border-color: #69847b; }
+    .dark .week .done i { background: #226445 !important; }
+    .dark .week b { color: #ebf5f0; }
+    .dark .week button:disabled { opacity: .5; }
+    .dark :is(.primary, .done, .week button.done, .week .done b) { color: #10291f; }
+    .dark .primary:hover { background: #acebcb; }
+    .dark :is(input, textarea) { background: #111e1c; border-color: #395149; }
+    .dark ::placeholder { color: #97ada5; }
+    .dark .danger { color: #ffaba2; }
+    .dark .error { color: #552213; }
+    .dark .note h2 svg { color: var(--green); }
+    .dark .badge {
+      background: color-mix(in srgb, var(--ink) 24%, #172321);
+      color: color-mix(in srgb, var(--pastel) 60%, var(--ink));
+    }
+    .dark .hero, .dark .ring:before { background: #1c3534; }
+    .dark .ring { background: conic-gradient(var(--green) var(--progress), #395653 0); }
+    .dark .hero h2, .dark .ring b { color: #ebfff5; }
+    .dark .hero :is(small, p) { color: #b8daca; }
+    .dark #fade stop { stop-color: #1c3534; }
+    .dark #sky stop:first-child { stop-color: #14283e; }
+    .dark #sky stop:last-child { stop-color: #607995; }
+    .dark .hero circle { fill: #ebf4ff; }
+    .dark .hero [fill="#fffbed"] { fill: #8da7bd; opacity: .35; }
+    .dark .hero [fill="#c5d6b3"] { fill: #4a657d; }
+    .dark .hero [fill="#99b99c"] { fill: #38586a; }
+    .dark .hero [fill="#699882"] { fill: #294858; }
+    .dark .hero [fill="#3e7967"] { fill: #1c3948; }
+    .dark .hero [fill="#205846"] { fill: #122e36; }
+    .dark .hero [fill="#133f35"] { fill: #091f28; }
+    .dark .hero [stroke="#365849"] { stroke: #b8cbdc; }
+    .badge { background: var(--pastel); color: var(--ink); }
   </style>
   <header>
     <div>
@@ -608,12 +667,15 @@
         >Ритм
       </div>
       <nav></nav>
+      <div class="flex">
+      <button class="round" id="theme" type="button"></button>
       <button
         class="round"
         onclick="settings()"
         aria-label="Настройки"
         id="settings"
       ></button>
+      </div>
     </div>
   </header>
   <div id="error" hidden class="error">
@@ -719,7 +781,7 @@
     ];
     const badge = (i, click = "") => {
       let [bg, c] = colors[i % 6];
-      return `<${click ? 'button type="button" onclick="' + click + '"' : "div"} class="badge" style="background:${bg};color:${c}">${icon(types[i])}</${click ? "button" : "div"}>`;
+      return `<${click ? 'button type="button" onclick="' + click + '"' : "div"} class="badge" style="--pastel:${bg};--ink:${c}">${icon(types[i])}</${click ? "button" : "div"}>`;
     };
     const esc = (s) =>
       s
@@ -971,6 +1033,23 @@
           $("#status").textContent = save() ? "Сохранено" : "Ошибка сохранения";
         };
     }
+    const themeButton = $("#theme");
+    function updateThemeButton() {
+      const dark = document.documentElement.classList.contains("dark");
+      themeButton.innerHTML = icon(dark ? "sun" : "moon");
+      themeButton.title = dark ? "Включить светлую тему" : "Включить тёмную тему";
+      themeButton.setAttribute("aria-label", themeButton.title);
+    }
+    themeButton.onclick = () => {
+      const dark = document.documentElement.classList.toggle("dark");
+      updateThemeButton();
+      try {
+        localStorage.setItem("ritm.theme", dark ? "dark" : "light");
+      } catch {
+        $("#error").hidden = false;
+      }
+    };
+    updateThemeButton();
     $("#settings").innerHTML = icon("settings");
     setInterval(() => {
       if (midnight !== today() && !modal.open && !$("textarea:focus")) {
