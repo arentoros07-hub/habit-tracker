@@ -4,7 +4,24 @@
 
   const button = $("#account");
   const status = $("#account-status");
-  const initialData = () => ({ habits: [], notes: {}, marks: {}, moods: {} });
+  const initialData = () => ({
+    habits: [
+      ["Пить воду", "2 литра"],
+      ["Тренировка", "30 минут"],
+      ["Чтение", "20 страниц"],
+      ["Прогулка", "8 000 шагов"],
+      ["Ранний подъём", "До 7 утра"],
+    ].map(([name, goal], index) => ({
+      name,
+      goal,
+      i: index,
+      id: index + 1,
+      from: today(),
+    })),
+    notes: {},
+    marks: {},
+    moods: {},
+  });
   let api;
   let activeUser;
   let pending;
