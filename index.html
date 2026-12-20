@@ -656,6 +656,26 @@
     .dark .hero [fill="#133f35"] { fill: #091f28; }
     .dark .hero [stroke="#365849"] { stroke: #b8cbdc; }
     .badge { background: var(--pastel); color: var(--ink); }
+
+    .mood { margin-top: 20px; }
+    .mood span { color: var(--green); font-size: 13px; font-weight: 750; }
+    .faces, .mood-week { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 14px; gap: 5px; }
+    .faces button { padding: 7px 0; }
+    .faces button[aria-pressed="true"] {
+      background: color-mix(in srgb, var(--green) 12%, transparent);
+      box-shadow: inset 0 0 0 2px var(--green);
+    }
+    .face, .mood-week span { width: 35px; height: 35px; }
+    .mood-week { grid-template-columns: repeat(7, 1fr); gap: 0; }
+    .mood-week button { flex-direction: column; font-size: 13px; padding: 8px 0; }
+    .mood-week span { border: 1px dashed var(--line); display: grid; place-items: center; border-radius: 50%; }
+    .entry-mood { margin-top: 12px; }
+    .entry-mood .face { width: 26px; height: 26px; }
+    @media (max-width: 730px) {
+      .mood { margin: 0; }
+      .mood-week button { font-size: 11px; }
+      .mood-week .face, .mood-week span { width: 29px; height: 29px; }
+    }
   </style>
   <header>
     <div>
@@ -832,6 +852,7 @@
     } catch {
       $("#error").hidden = false;
     }
+    data.moods ??= {};
     function save() {
       try {
         localStorage.setItem(storage, JSON.stringify(data));
@@ -907,12 +928,13 @@
     function settings() {
       popup(
         "Настройки",
-        `<p>Привычки и заметки хранятся в этом браузере. Перед очисткой данных или сменой устройства сохраните копию.</p><button class="primary wide" onclick="backup()">${icon("download")}Скачать копию</button><button class="wide" onclick="$('#file').click()">${icon("upload")}Восстановить из файла</button><input id="file" type="file" accept=".json" hidden>`,
+        `<p>Привычки, настроение и заметки хранятся в этом браузере. Перед очисткой данных или сменой устройства сохраните копию.</p><button class="primary wide" onclick="backup()">${icon("download")}Скачать копию</button><button class="wide" onclick="$('#file').click()">${icon("upload")}Восстановить из файла</button><input id="file" type="file" accept=".json" hidden>`,
       );
       $("#file").onchange = async (e) => {
         try {
           let obj = JSON.parse(await e.target.files[0].text()),
             date = (d) => /^\d{4}-\d\d-\d\d$/.test(d) && shift(d, 0) === d;
+          obj.moods ??= {};
           if (
             !obj.habits.every(
               (h) =>
@@ -924,7 +946,8 @@
                 date(h.from) &&
                 (!h.end || date(h.end)),
             ) ||
-            ![obj.notes, obj.marks].every(
+            !Object.values(obj.moods).every(v => Number.isInteger(v) && v >= 1 && v <= moods.length) ||
+            ![obj.notes, obj.marks, obj.moods].every(
               (x) => x?.constructor === Object && Object.keys(x).every(date),
             ) ||
             !Object.values(obj.notes).every((n) => typeof n === "string") ||
@@ -954,6 +977,58 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
+    const moods = [
+      ["Очень плохо", "#ff9c93", "#782e35", "M11 24Q16 16 21 24"],
+      ["Плохо", "#ffbc82", "#7d411b", "M11 23Q16 19 21 23"],
+      ["Нормально", "#f7da7d", "#765518", "M11 21H21"],
+      ["Хорошо", "#acdc93", "#2b6134", "M11 20Q16 25 21 20"],
+      ["Отлично", "#69d7b4", "#125645", "M10 19Q16 29 22 19Z"],
+    ];
+    function face(value) {
+      const [, fill, ink, mouth] = moods[value - 1];
+      return `<svg class="face" aria-hidden="true" viewBox="0 0 32 32" fill="${ink}">
+        <circle cx="16" cy="16" r="15" fill="${fill}"/>
+        <ellipse cx="11" cy="13" rx="1.45" ry="2"/>
+        <ellipse cx="21" cy="13" rx="1.45" ry="2"/>
+        <path d="${mouth}" stroke="${ink}" stroke-linecap="round" fill="${value === 5 ? ink : 'none'}"/>
+      </svg>`;
+    }
+    function moodPicker() {
+      const current = data.moods[selected];
+      return `<section class="card mood">
+        <div class="spread"><h2>Настроение</h2><span aria-live="polite">${current ? moods[current - 1][0] : ""}</span></div>
+        <div class="faces" role="group" aria-label="Настроение дня">
+          ${moods.map(([label], i) => `<button title="${label}" aria-label="${label}" aria-pressed="${current === i+1}" onclick="setMood(${i+1})">${face(i+1)}</button>`).join("")}
+        </div>
+      </section>`;
+    }
+    function setMood(value) {
+      const prev = data.moods[selected];
+      if (value === prev) delete data.moods[selected];
+      else data.moods[selected] = value;
+      if (!save()) {
+        if (prev) data.moods[selected] = prev;
+        else delete data.moods[selected];
+        return;
+      }
+      document.querySelectorAll(".faces button").forEach((btn, i) => {
+        btn.setAttribute("aria-pressed", data.moods[selected] === i+1);
+      });
+      $(".mood span").textContent = value === prev ? "" : moods[value-1][0];
+    }
+    function moodWeek(days) {
+      const count = days.filter(d => data.moods[d]).length;
+      return `<section class="card">
+        <div class="spread"><h2>Настроение за неделю</h2><span class="count">${count} / 7</span></div>
+        <div class="mood-week">${days.slice().reverse().map(d => {
+          const value = data.moods[d];
+          const label = fmt(d) + " — " + (value ? moods[value-1][0] : "нет оценки");
+          return `<button title="${label}" aria-label="${label}" onclick="go('${d}');scrollTo(0,0)">
+            ${cap(fmt(d, { weekday: "short" }))} ${+d.slice(-2)}
+            ${value ? face(value) : '<span>–</span>'}
+          </button>`;
+        }).join("")}</div></section>`;
+    }
     function calendar() {
       let first = start(week),
         last = shift(first, 6);
@@ -981,11 +1056,11 @@
       return `<div class="spread title"><div><h1>${now ? "Сегодня" : fmt(selected)}</h1><label class="date flex"><input type="date" aria-label="Выбрать дату" value="${selected}" max="${today()}" onclick="this.showPicker?.()" onchange="if(this.value&&this.validity.valid)go(this.value)">${icon("calendar-days")}${cap(fmt(selected, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</label></div><button class="primary" onclick="edit()">${icon("plus")}<div>Добавить<span> привычку</span></div></button></div>
  <section class="flex hero">${art}<div class="ring" style="--progress:${percent}%"><b>${percent}%</b></div><div><small>ПРОГРЕСС ДНЯ</small><h2>${total === 1 ? (n ? "Привычка выполнена" : "Осталась 1 привычка") : n + " из " + total + " привычек"}</h2><p>${percent === 100 ? "Все цели достигнуты!" : n ? "Хороший темп, так держать!" : "Маленькие шаги каждый день"}</p></div></section>
  <div class="grid"><section class="card list"><div class="flex"><h2>Мои привычки</h2><span class="count">${total}</span></div>${hs.map((h) => `<div class="row">${badge(h.i)}<button class="grow" onclick="toggle(${h.id})"><b>${esc(h.name)}</b><span>${esc(h.goal)}</span></button><button aria-label="Отметить — ${esc(h.name)}" aria-pressed="${!!checked(selected, h)}" class="tick ${checked(selected, h) ? "done" : ""}" onclick="toggle(${h.id})">${checked(selected, h) ? icon("check") : ""}</button><button class="more" aria-label="Изменить — ${esc(h.name)}" onclick="edit(${h.id})">${icon("ellipsis")}</button></div>`).join("") || '<p class="muted">Добавьте первую привычку на этот день.</p>'}</section>
- <aside class="side">${calendar()}<section class="card note"><h2 class="flex">${icon("notebook-pen")}Заметка дня</h2><textarea maxlength="5000" aria-label="Заметка дня" placeholder="Как прошёл ваш день?">${esc(data.notes[selected] || "")}</textarea><div class="spread"><small id="status">${data.notes[selected] ? "Сохранено" : "Автосохранение"}</small><button class="link" onclick="page=2;render()">В журнал ${icon("chevron-right")}</button></div></section></aside></div>`;
+ <aside class="side">${calendar()}${moodPicker()}<section class="card note"><h2 class="flex">${icon("notebook-pen")}Заметка дня</h2><textarea maxlength="5000" aria-label="Заметка дня" placeholder="Как прошёл ваш день?">${esc(data.notes[selected] || "")}</textarea><div class="spread"><small id="status">${data.notes[selected] ? "Сохранено" : "Автосохранение"}</small><button class="link" onclick="page=2;render()">В журнал ${icon("chevron-right")}</button></div></section></aside></div>`;
     }
     function stats() {
       let days = Array.from({ length: 7 }, (_, i) => shift(today(), -i));
-      return `<div class="title"><h1>Статистика</h1><p class="muted">Последние 7 дней · ${fmt(days[6])} – ${fmt(today())}</p></div><div class="stack"><section class="card"><h2>Всего отметок за неделю — ${days.reduce((a, d) => a + score(d), 0)}</h2>${data.habits
+      return `<div class="title"><h1>Статистика</h1><p class="muted">Последние 7 дней · ${fmt(days[6])} – ${fmt(today())}</p></div><div class="stack">${moodWeek(days)}<section class="card"><h2>Всего отметок за неделю — ${days.reduce((a, d) => a + score(d), 0)}</h2>${data.habits
         .filter((h) => days.some((d) => habits(d).includes(h)))
         .map((h) => {
           let span = days.filter((d) => habits(d).includes(h)).length,
@@ -1002,9 +1077,9 @@
     }
     function journal() {
       let dates = [
-        ...new Set([...Object.keys(data.notes), ...Object.keys(data.marks)]),
+        ...new Set([...Object.keys(data.notes), ...Object.keys(data.marks), ...Object.keys(data.moods)]),
       ]
-        .filter((d) => data.notes[d] || score(d))
+        .filter((d) => data.notes[d] || data.moods[d] || score(d))
         .sort()
         .reverse();
       return (
@@ -1012,10 +1087,10 @@
         (dates
           .map(
             (d) =>
-              `<section class="card"><div class="spread"><h2>${fmt(d, { day: "numeric", month: "long", year: "numeric" })}</h2><button class="link" onclick="go('${d}')">Открыть ${icon("chevron-right")}</button></div><p class="muted">Выполнено ${score(d)} из ${habits(d).length}</p><p>${esc(data.notes[d] || "")}</p></section>`,
+              `<section class="card"><div class="spread"><h2>${fmt(d, { day: "numeric", month: "long", year: "numeric" })}</h2><button class="link" onclick="go('${d}')">Открыть ${icon("chevron-right")}</button></div><p class="muted">Выполнено ${score(d)} из ${habits(d).length}</p>${data.moods[d] ? `<div class="flex entry-mood">${face(data.moods[d])}${moods[data.moods[d]-1][0]}</div>` : ""}${data.notes[d] ? `<p>${esc(data.notes[d])}</p>` : ""}</section>`,
           )
           .join("") ||
-          '<section class="card">Здесь появятся ваши отметки и заметки.<button class="primary wide" onclick="go()">Перейти к сегодняшнему дню</button></section>') +
+          '<section class="card">Здесь появятся ваши отметки, настроение и заметки.<button class="primary wide" onclick="go()">Перейти к сегодняшнему дню</button></section>') +
         "</div>"
       );
     }
