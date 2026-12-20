@@ -1149,6 +1149,15 @@
     }, 15000);
     render();
   </script>
-  <script src="accounts-config.js"></script>
-  <script src="accounts.js"></script>
+  <script>
+    function accountScriptError() {
+      $("#startup-status").textContent = "Не удалось загрузить данные. Попробуйте обновить страницу.";
+      const button = $("#account");
+      button.hidden = false;
+      button.textContent = "Обновить";
+      button.onclick = () => location.reload();
+    }
+  </script>
+  <script src="accounts-config.js?v=3"></script>
+  <script src="accounts.js?v=3" onerror="accountScriptError()"></script>
 </html>

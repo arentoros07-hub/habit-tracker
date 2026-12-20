@@ -1,4 +1,8 @@
 (() => {
+  if (!window.ritmSupabase) {
+    accountScriptError();
+    return;
+  }
   const { url, publishableKey } = window.ritmSupabase;
   const startup = $("#startup-status");
   const main = $("main");
@@ -89,23 +93,31 @@
     go();
   }
 
-  async function loadAccount(user) {
-    $("main").inert = true;
-    try {
-      const { data: row, error } = await api.from("ritm_accounts")
-        .select("body").eq("user_id", user.id).maybeSingle();
-      if (error) throw error;
-      activeUser = user;
-      data = row?.body ?? initialData();
-      data.moods ??= {};
-      accountEmpty = !row;
-      button.textContent = "Аккаунт";
-      modal.close();
-      message("");
-      go();
-    } finally {
-      $("main").inert = false;
-    }
+  async function readAccount(user) {
+    const { data: row, error } = await api.from("ritm_accounts")
+      .select("body").eq("user_id", user.id).maybeSingle();
+    if (error) throw error;
+    return row;
+  }
+
+  function showLoadedAccount(user, row) {
+    activeUser = user;
+    data = row?.body ?? initialData();
+    data.moods ??= {};
+    accountEmpty = !row;
+    button.textContent = "Аккаунт";
+    modal.close();
+    message("");
+    go();
+  }
+
+  async function readStartup() {
+    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
+    api ??= createClient(url, publishableKey);
+    const { data: result, error } = await api.auth.getSession();
+    if (error) throw error;
+    const user = result.session?.user;
+    return { user, row: user ? await readAccount(user) : null };
   }
 
   let accountEmpty = false;
@@ -174,12 +186,13 @@
     button.disabled = true;
     startup.textContent = "Загружаем данные…";
     setLoading(true);
+    let timer;
     try {
-      const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      api = createClient(url, publishableKey);
-      const { data: result, error } = await api.auth.getSession();
-      if (error) throw error;
-      if (result.session) await loadAccount(result.session.user);
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Account loading timed out")), 10000);
+      });
+      const { user, row } = await Promise.race([readStartup(), timeout]);
+      if (user) showLoadedAccount(user, row);
       else showGuest();
       api.auth.onAuthStateChange((event, session) => {
         if (event === "SIGNED_OUT" && activeUser) showGuest();
@@ -193,6 +206,7 @@
       button.textContent = "Повторить вход";
       button.onclick = connect;
     } finally {
+      clearTimeout(timer);
       button.disabled = false;
     }
   }
