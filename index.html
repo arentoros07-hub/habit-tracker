@@ -688,6 +688,7 @@
       </div>
       <nav></nav>
       <div class="flex">
+      <button class="link" id="account" hidden type="button">Войти</button>
       <button class="round" id="theme" type="button"></button>
       <button
         class="round"
@@ -701,6 +702,7 @@
   <div id="error" hidden class="error">
     Не удалось сохранить данные. Проверьте доступ к хранилищу браузера.
   </div>
+  <div id="account-status" class="error" role="status" hidden></div>
   <main></main>
   <dialog></dialog>
   <script>
@@ -853,9 +855,14 @@
       $("#error").hidden = false;
     }
     data.moods ??= {};
+    let guestData = structuredClone(data);
     function save() {
+      if (window.queueAccountSave?.(data)) {
+        return true;
+      }
       try {
         localStorage.setItem(storage, JSON.stringify(data));
+        guestData = structuredClone(data);
         $("#error").hidden = true;
         return true;
       } catch {
@@ -1135,4 +1142,6 @@
     }, 15000);
     render();
   </script>
+  <script src="accounts-config.js"></script>
+  <script src="accounts.js"></script>
 </html>
