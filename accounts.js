@@ -1,6 +1,18 @@
 (() => {
   const { url, publishableKey } = window.ritmSupabase;
-  if (!url || !publishableKey) return;
+  const startup = $("#startup-status");
+  const main = $("main");
+  function setLoading(loading) {
+    main.hidden = loading;
+    $("nav").inert = loading;
+    $("#settings").disabled = loading;
+    startup.hidden = !loading;
+  }
+
+  if (!url || !publishableKey) {
+    setLoading(false);
+    return;
+  }
 
   const button = $("#account");
   const status = $("#account-status");
@@ -160,7 +172,8 @@
   async function connect() {
     button.hidden = false;
     button.disabled = true;
-    $("main").inert = true;
+    startup.textContent = "Загружаем данные…";
+    setLoading(true);
     try {
       const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
       api = createClient(url, publishableKey);
@@ -174,13 +187,13 @@
           location.reload();
       });
       button.onclick = () => activeUser ? showAccount() : showLogin();
+      setLoading(false);
     } catch {
-      message("Не удалось подключиться к аккаунту.");
+      startup.textContent = "Не удалось загрузить данные. Попробуйте подключиться ещё раз.";
       button.textContent = "Повторить вход";
       button.onclick = connect;
     } finally {
       button.disabled = false;
-      $("main").inert = false;
     }
   }
 

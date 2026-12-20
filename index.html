@@ -676,6 +676,12 @@
       .mood-week button { font-size: 11px; }
       .mood-week .face, .mood-week span { width: 29px; height: 29px; }
     }
+    main[hidden] { display: none; }
+    #startup-status {
+      width: min(1110px, 92%);
+      margin: 34px auto;
+      color: var(--green);
+    }
   </style>
   <header>
     <div>
@@ -686,7 +692,7 @@
           <path d="M6 37Q13 19 38 23Q34 40 6 37" /></svg
         >Ритм
       </div>
-      <nav></nav>
+      <nav inert></nav>
       <div class="flex">
       <button class="link" id="account" hidden type="button">Войти</button>
       <button class="round" id="theme" type="button"></button>
@@ -694,7 +700,7 @@
         class="round"
         onclick="settings()"
         aria-label="Настройки"
-        id="settings"
+        id="settings" disabled
       ></button>
       </div>
     </div>
@@ -703,7 +709,8 @@
     Не удалось сохранить данные. Проверьте доступ к хранилищу браузера.
   </div>
   <div id="account-status" class="error" role="status" hidden></div>
-  <main></main>
+  <p id="startup-status" role="status">Загружаем данные…</p>
+  <main hidden></main>
   <dialog></dialog>
   <script>
     const icons = {
